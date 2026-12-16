@@ -15,12 +15,23 @@ web, menyimpan riwayat ke memori, lalu menghasilkan laporan.
 1. Instal aplikasi **GitHub** dari Play Store dan masuk ke akun Anda.
 2. Buka repository **paul-ai-cloud**.
 3. Ketuk tab **Actions** → **PAUL AI Cloud** → **Run workflow**.
-4. Isi perintah, contoh:
-   - `Buka https://example.com dan ringkas isinya`
-   - `Ambil tautan dan screenshot dari https://example.com`
+4. Isi tiga kolom input dinamisnya:
+   - **command** — instruksi bebas Anda, contoh:
+     `Ringkas halaman ini dan sebutkan poin pentingnya`
+   - **url** — situs yang ingin dibuka, contoh: `https://example.org`
+     (boleh dikosongkan bila URL sudah ditulis di dalam instruksi)
+   - **mode** — cara PAUL bekerja:
+     - `auto` — PAUL menebak dari kata-kata instruksi Anda
+     - `ringkas` — baca halaman lalu buat ringkasan
+     - `tautan` — ambil daftar tautan di halaman
+     - `screenshot` — tangkapan layar penuh + ringkasan
+     - `lengkap` — tautan + screenshot + ringkasan sekaligus
 5. Ketuk **Run workflow**, tunggu selesai, lalu buka run tersebut dan unduh
-   artifact **paul-output-…** — isinya laporan (`.md`/`.json`), screenshot,
-   log, dan database memori.
+   artifact **paul-output-…** — isinya laporan hasil, status, dan kendala
+   (`.md`/`.json`), screenshot, log, dan database memori.
+
+Contoh kombinasi: command `Analisis halaman ini`, url
+`https://id.wikipedia.org/wiki/Indonesia`, mode `lengkap`.
 
 > Catatan: tombol "Run workflow" di aplikasi GitHub Android tersedia pada
 > versi aplikasi terbaru. Jika tidak muncul, buka `github.com` di browser
@@ -35,9 +46,12 @@ untuk menambah tugas. Format cron adalah UTC:
 ```json
 {"tasks": [
   {"name": "cek-berita-pagi", "cron": "0 1 * * *",
-   "command": "Buka https://example.com dan ringkas isinya", "enabled": true}
+   "command": "Ringkas halaman ini", "url": "https://example.org",
+   "mode": "ringkas", "enabled": true}
 ]}
 ```
+
+Field `url` dan `mode` pada tugas terjadwal sama seperti input manual.
 
 `0 1 * * *` = setiap hari pukul 01.00 UTC (08.00 WIB).
 
