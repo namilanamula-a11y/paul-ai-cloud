@@ -1,0 +1,60 @@
+name: PAUL AI Cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Perintah untuk PAUL (contoh: Buka https://example.com dan ringkas isinya)"
+        required: true
+        type: string
+  schedule:
+    - cron: "0 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paul-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  paul:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+      - name: Siapkan Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instal dependensi + browser Playwright
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Jalankan perintah manual
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+        run: python -m paul run "${{ inputs.command }}"
+      - name: Jalankan tugas terjadwal
+        if: github.event_name == 'schedule'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+        run: python -m paul schedule --once
+      - name: Unggah laporan, log, dan memori
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paul-output-${{ github.run_id }}
+          path: |
+            reports/
+            data/paul.log
+            data/paul.db
+          if-no-files-found: ignore
+          retention-days: 30
