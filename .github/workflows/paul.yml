@@ -4,9 +4,24 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: "Perintah untuk PAUL (contoh: Buka https://example.com dan ringkas isinya)"
+        description: "Instruksi bebas untuk PAUL (contoh: Ringkas halaman ini dan ambil tautannya)"
         required: true
         type: string
+      url:
+        description: "URL situs yang dibuka (opsional bila URL sudah ada di instruksi)"
+        required: false
+        type: string
+      mode:
+        description: "Mode kerja PAUL"
+        required: true
+        type: choice
+        default: auto
+        options:
+          - auto
+          - ringkas
+          - tautan
+          - screenshot
+          - lengkap
   schedule:
     - cron: "0 * * * *"
 
@@ -39,7 +54,10 @@ jobs:
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AI_BASE_URL: ${{ vars.AI_BASE_URL }}
           AI_MODEL: ${{ vars.AI_MODEL }}
-        run: python -m paul run "${{ inputs.command }}"
+          PAUL_COMMAND: ${{ inputs.command }}
+          PAUL_URL: ${{ inputs.url }}
+          PAUL_MODE: ${{ inputs.mode }}
+        run: python -m paul run "$PAUL_COMMAND" --url "$PAUL_URL" --mode "$PAUL_MODE"
       - name: Jalankan tugas terjadwal
         if: github.event_name == 'schedule'
         env:
