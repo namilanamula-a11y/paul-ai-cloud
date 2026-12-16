@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 — 2026-12-16
+
+Input perintah dinamis melalui GitHub Actions:
+
+- Tiga kolom input saat **Run workflow** dari Android: `command`
+  (instruksi bebas), `url` (situs target, opsional), dan `mode`
+  (auto/ringkas/tautan/screenshot/lengkap).
+- CLI mendukung `--url` dan `--mode`; tugas terjadwal di
+  `config/tasks.json` juga mendukung field `url` dan `mode`.
+- Input pengguna diteruskan ke shell lewat environment variable,
+  bukan interpolasi langsung, untuk mencegah injeksi perintah.
+- Laporan kini memuat baris **Kendala** (atau "Tidak ada kendala").
+- Seluruh modul v0.1.0 dipertahankan; tes ditambah untuk input dinamis.
+
 ## 0.1.0 — 2026-12-16
 
 Rilis pertama PAUL AI Cloud:
