@@ -36,6 +36,29 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Step(action="run_shell").validate()
 
+    def test_dynamic_url_input_wins_over_instruction_url(self):
+        plan = builtin_plan("Ringkas halaman ini",
+                            url="https://example.org/artikel", mode="ringkas")
+        self.assertEqual(plan.url, "https://example.org/artikel")
+        self.assertEqual([s.action for s in plan.steps],
+                         ["goto", "extract_text"])
+        self.assertEqual(plan.steps[0].url, "https://example.org/artikel")
+
+    def test_dynamic_modes(self):
+        expected = {
+            "tautan": ["goto", "extract_links"],
+            "screenshot": ["goto", "screenshot", "extract_text"],
+            "lengkap": ["goto", "extract_links", "screenshot", "extract_text"],
+        }
+        for mode, actions in expected.items():
+            plan = builtin_plan("Kerjakan", url="https://example.org", mode=mode)
+            self.assertEqual([s.action for s in plan.steps], actions, mode)
+            self.assertEqual(plan.mode, mode)
+
+    def test_invalid_mode_rejected(self):
+        with self.assertRaises(ValueError):
+            builtin_plan("Kerjakan", url="https://example.org", mode="bebas")
+
 
 class SafetyTests(unittest.TestCase):
     def test_public_https_ok(self):
