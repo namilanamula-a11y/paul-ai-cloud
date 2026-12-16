@@ -19,6 +19,8 @@ class ScheduledTask:
     cron: str
     command: str
     enabled: bool = True
+    url: str = ""
+    mode: str = "auto"
 
 
 def load_tasks(path: Path) -> list[ScheduledTask]:
@@ -26,7 +28,9 @@ def load_tasks(path: Path) -> list[ScheduledTask]:
         return []
     raw = json.loads(path.read_text(encoding="utf-8"))
     return [ScheduledTask(name=t["name"], cron=t["cron"], command=t["command"],
-                          enabled=bool(t.get("enabled", True)))
+                          enabled=bool(t.get("enabled", True)),
+                          url=str(t.get("url", "")),
+                          mode=str(t.get("mode", "auto")))
             for t in raw.get("tasks", [])]
 
 
