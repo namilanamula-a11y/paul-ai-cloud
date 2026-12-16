@@ -41,14 +41,20 @@ class Step:
         return self
 
 
+MODES = ("auto", "ringkas", "tautan", "screenshot", "lengkap")
+
+
 @dataclass
 class Plan:
     command: str
     steps: list[Step] = field(default_factory=list)
     source: str = "builtin"  # "builtin" | "ai"
+    url: str = ""
+    mode: str = "auto"
 
     def to_dict(self) -> dict:
         return {"command": self.command, "source": self.source,
+                "url": self.url, "mode": self.mode,
                 "steps": [asdict(s) for s in self.steps]}
 
 
@@ -57,29 +63,51 @@ def extract_url(command: str) -> str:
     return match.group(0).rstrip(").,") if match else ""
 
 
-def builtin_plan(command: str) -> Plan:
+def builtin_plan(command: str, url: str = "", mode: str = "auto") -> Plan:
+    """Dynamic input: free-text instruction + optional explicit URL + mode.
+
+    The explicit URL (GitHub Actions `url` input) wins over any URL written
+    inside the instruction, so users can type a plain instruction and paste
+    the target site separately from their phone.
+    """
+    if mode not in MODES:
+        raise ValueError(f"Mode tidak dikenal: {mode!r} (pilih: {', '.join(MODES)})")
     text = command.lower()
-    url = extract_url(command)
+    url = (url or "").strip() or extract_url(command)
     steps: list[Step] = []
     if url:
         steps.append(Step("goto", url=url))
-        if any(k in text for k in ("tautan", "link")):
-            steps.append(Step("extract_links"))
-        if any(k in text for k in ("screenshot", "tangkapan layar", "foto layar")):
-            steps.append(Step("screenshot"))
         click = re.search(r"(?:klik|click)\s+[\"']([^\"']+)[\"']", command, re.IGNORECASE)
-        if click:
-            steps.append(Step("click_text", text=click.group(1)))
-        # Default and explicit reading intents both end with text extraction.
-        if any(k in text for k in ("baca", "ringkas", "rangkum", "isi", "judul",
-                                   "read", "summar", "extract", "cek", "check")) \
-                or len(steps) == 1:
+        if mode == "ringkas":
             steps.append(Step("extract_text"))
+        elif mode == "tautan":
+            steps.append(Step("extract_links"))
+        elif mode == "screenshot":
+            steps.append(Step("screenshot"))
+            steps.append(Step("extract_text"))
+        elif mode == "lengkap":
+            steps.append(Step("extract_links"))
+            steps.append(Step("screenshot"))
+            steps.append(Step("extract_text"))
+        else:  # auto: infer intent from the instruction wording
+            if any(k in text for k in ("tautan", "link")):
+                steps.append(Step("extract_links"))
+            if any(k in text for k in ("screenshot", "tangkapan layar", "foto layar")):
+                steps.append(Step("screenshot"))
+            if click:
+                steps.append(Step("click_text", text=click.group(1)))
+            if any(k in text for k in ("baca", "ringkas", "rangkum", "isi", "judul",
+                                       "read", "summar", "extract", "cek", "check")) \
+                    or len(steps) == 1:
+                steps.append(Step("extract_text"))
+        if click and mode != "auto":
+            steps.insert(1, Step("click_text", text=click.group(1)))
     else:
         steps.append(Step("note", text=f"Perintah diterima: {command}"))
-        steps.append(Step("note", text="Tidak ada URL pada perintah; "
-                                       "sertakan URL agar PAUL membuka halaman web."))
-    return Plan(command=command, steps=[s.validate() for s in steps], source="builtin")
+        steps.append(Step("note", text="Tidak ada URL pada perintah/input; "
+                                       "isi kolom URL agar PAUL membuka halaman web."))
+    return Plan(command=command, steps=[s.validate() for s in steps],
+                source="builtin", url=url, mode=mode)
 
 
 _AI_SYSTEM = (
@@ -92,11 +120,18 @@ _AI_SYSTEM = (
 
 
 def ai_plan(command: str, api_key: str, base_url: str, model: str,
-            timeout: int = 60) -> Plan:
+            timeout: int = 60, url: str = "", mode: str = "auto") -> Plan:
+    context = command
+    if url:
+        context += f"\nTarget URL (use this exact URL): {url}"
+    if mode != "auto":
+        context += f"\nRequested mode: {mode} (ringkas=summarize text, " \
+                   "tautan=extract links, screenshot=screenshot+text, " \
+                   "lengkap=links+screenshot+text)"
     payload = json.dumps({
         "model": model,
         "messages": [{"role": "system", "content": _AI_SYSTEM},
-                     {"role": "user", "content": command}],
+                     {"role": "user", "content": context}],
         "response_format": {"type": "json_object"},
         "temperature": 0,
     }).encode()
@@ -114,15 +149,15 @@ def ai_plan(command: str, api_key: str, base_url: str, model: str,
              for s in raw_steps]
     if not steps:
         raise ValueError("AI mengembalikan rencana kosong")
-    return Plan(command=command, steps=steps, source="ai")
+    return Plan(command=command, steps=steps, source="ai", url=url, mode=mode)
 
 
-def make_plan(command: str, config) -> Plan:
+def make_plan(command: str, config, url: str = "", mode: str = "auto") -> Plan:
     """AI when a key is configured; graceful fallback to the built-in planner."""
     if config.ai_api_key:
         try:
             return ai_plan(command, config.ai_api_key, config.ai_base_url,
-                           config.ai_model)
+                           config.ai_model, url=url, mode=mode)
         except Exception:
             pass  # never let a provider outage stop the job entirely
-    return builtin_plan(command)
+    return builtin_plan(command, url=url, mode=mode)
