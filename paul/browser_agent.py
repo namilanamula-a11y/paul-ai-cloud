@@ -79,15 +79,28 @@ class BrowserAgent:
             path = self.screenshot_dir / f"{job_id}-{index}.png"
             try:
                 self.page.screenshot(path=str(path), full_page=True,
-                                     timeout=60000)
-                scope = "full_page"
+                                     timeout=45000, animations="disabled")
+                return {"action": action, "screenshot": str(path),
+                        "scope": "full_page"}
             except Exception:
-                # Very long pages (e.g. Wikipedia articles) can exceed the
-                # full-page capture limit; a viewport shot still proves
-                # what PAUL saw instead of failing the whole job.
-                self.page.screenshot(path=str(path), timeout=60000)
-                scope = "viewport"
-            return {"action": action, "screenshot": str(path), "scope": scope}
+                pass
+            try:
+                # Playwright's screenshot waits for web fonts, which can
+                # hang on heavy pages (e.g. Wikipedia). Capturing through
+                # CDP directly skips that wait.
+                import base64
+                session = self.page.context.new_cdp_session(self.page)
+                shot = session.send("Page.captureScreenshot",
+                                    {"format": "png",
+                                     "captureBeyondViewport": False})
+                path.write_bytes(base64.b64decode(shot["data"]))
+                return {"action": action, "screenshot": str(path),
+                        "scope": "viewport"}
+            except Exception as exc:
+                # A failed screenshot must not fail the whole job; the
+                # report records it as a kendala instead.
+                return {"action": action, "screenshot": None,
+                        "kendala": f"Screenshot gagal: {exc}"}
         if action == "click_text":
             self.page.get_by_text(step.text, exact=False).first.click()
             self.page.wait_for_load_state("domcontentloaded")
