@@ -45,8 +45,8 @@ class Runner:
             {"job_id": job_id, "plan": plan.to_dict(), "done": done,
              "results": results}, ensure_ascii=False), encoding="utf-8")
 
-    def run(self, command: str) -> dict:
-        plan = make_plan(command, self.config)
+    def run(self, command: str, url: str = "", mode: str = "auto") -> dict:
+        plan = make_plan(command, self.config, url=url, mode=mode)
         job_id = self.memory.start_job(command, plan.to_dict())
         log.info("Job %s dimulai (planner=%s, %d langkah)",
                  job_id, plan.source, len(plan.steps))
