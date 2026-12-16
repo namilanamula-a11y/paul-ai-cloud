@@ -1,0 +1,18 @@
+# Secrets & lingkungan lokal — JANGAN pernah commit API key/password
+.env
+*.key
+
+# Data runtime PAUL (memori, log, laporan, checkpoint)
+data/*
+reports/*
+!data/.gitkeep
+!reports/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
