@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .config import Config
 from .memory import Memory
-from .planner import make_plan
+from .planner import MODES, make_plan
 from .runner import Runner, setup_logging
 from .scheduler import due_tasks, load_tasks
 
@@ -26,10 +26,16 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_run = sub.add_parser("run", help="Jalankan satu perintah")
-    p_run.add_argument("text", help="Perintah bahasa alami")
+    p_run.add_argument("text", help="Instruksi bahasa alami (bebas)")
+    p_run.add_argument("--url", default="",
+                       help="URL situs target (menimpa URL di dalam instruksi)")
+    p_run.add_argument("--mode", default="auto", choices=MODES,
+                       help="Mode kerja: auto/ringkas/tautan/screenshot/lengkap")
 
     p_plan = sub.add_parser("plan", help="Tampilkan rencana tanpa menjalankan")
     p_plan.add_argument("text")
+    p_plan.add_argument("--url", default="")
+    p_plan.add_argument("--mode", default="auto", choices=MODES)
 
     p_sched = sub.add_parser("schedule", help="Jalankan tugas terjadwal yang jatuh tempo")
     p_sched.add_argument("--once", action="store_true",
@@ -47,7 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(config.data_dir / "paul.log")
 
     if args.command == "plan":
-        print(json.dumps(make_plan(args.text, config).to_dict(),
+        print(json.dumps(make_plan(args.text, config, url=args.url,
+                                   mode=args.mode).to_dict(),
                          ensure_ascii=False, indent=2))
         return 0
 
@@ -58,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
 
     runner = Runner(config)
     if args.command == "run":
-        outcome = runner.run(args.text)
+        outcome = runner.run(args.text, url=args.url, mode=args.mode)
         print(json.dumps(outcome, ensure_ascii=False, indent=2))
         return 0 if outcome["status"] == "completed" else 1
 
@@ -75,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         exit_code = 0
         for task in tasks:
             print(f"Menjalankan tugas terjadwal: {task.name}")
-            outcome = runner.run(task.command)
+            outcome = runner.run(task.command, url=task.url, mode=task.mode)
             if outcome["status"] != "completed":
                 exit_code = 1
         return exit_code
