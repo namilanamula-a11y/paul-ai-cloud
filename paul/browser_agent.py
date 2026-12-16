@@ -77,8 +77,17 @@ class BrowserAgent:
         if action == "screenshot":
             self.screenshot_dir.mkdir(parents=True, exist_ok=True)
             path = self.screenshot_dir / f"{job_id}-{index}.png"
-            self.page.screenshot(path=str(path), full_page=True)
-            return {"action": action, "screenshot": str(path)}
+            try:
+                self.page.screenshot(path=str(path), full_page=True,
+                                     timeout=60000)
+                scope = "full_page"
+            except Exception:
+                # Very long pages (e.g. Wikipedia articles) can exceed the
+                # full-page capture limit; a viewport shot still proves
+                # what PAUL saw instead of failing the whole job.
+                self.page.screenshot(path=str(path), timeout=60000)
+                scope = "viewport"
+            return {"action": action, "screenshot": str(path), "scope": scope}
         if action == "click_text":
             self.page.get_by_text(step.text, exact=False).first.click()
             self.page.wait_for_load_state("domcontentloaded")
