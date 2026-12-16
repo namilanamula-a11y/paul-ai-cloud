@@ -1,0 +1,1 @@
+{"tasks":[{"command":"Buka https://example.com dan ringkas isinya","cron":"0 1 * * *","enabled":true,"name":"cek-example-harian"}]}
