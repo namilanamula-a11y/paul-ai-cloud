@@ -64,6 +64,28 @@ class SafetyTests(unittest.TestCase):
     def test_public_https_ok(self):
         self.assertEqual(validate_url("https://example.com"), "https://example.com")
 
+    def test_robots_bom_and_rules(self):
+        # Regression: a BOM in robots.txt (Wikipedia) must not corrupt
+        # parsing into "disallow everything", and real rules still apply.
+        import io
+        from unittest import mock
+        from paul import safety
+        body = b"\xef\xbb\xbfUser-agent: *\nDisallow: /private/\n"
+
+        def fake_response():
+            fake = io.BytesIO(body)
+            fake.__enter__ = lambda s: s
+            fake.__exit__ = lambda s, *a: False
+            return fake
+
+        with mock.patch.object(safety.urllib.request, "urlopen",
+                               return_value=fake_response()):
+            self.assertTrue(safety.robots_allows("https://example.com/page"))
+        with mock.patch.object(safety.urllib.request, "urlopen",
+                               return_value=fake_response()):
+            self.assertFalse(
+                safety.robots_allows("https://example.com/private/x"))
+
     def test_localhost_blocked(self):
         with self.assertRaises(UnsafeURLError):
             validate_url("http://localhost:8000/admin")
